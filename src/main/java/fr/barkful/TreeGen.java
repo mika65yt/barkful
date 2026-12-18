@@ -6,6 +6,9 @@ import java.util.Optional;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -39,6 +42,16 @@ public class TreeGen implements ModInitializer {
     public static class TemplateTreeFeature extends Feature<Config> {
         /** Minimum distance (blocks) to another trunk. */
         private static final int SPACE = 5;
+        private static final Logger LOG = LoggerFactory.getLogger("barkful");
+        private static int logged = 0;
+
+        private static boolean reject(BlockPos pos, String why) {
+            if (logged < 40) {
+                logged++;
+                LOG.info("[barkful] tree not placed at {}: {}", pos, why);
+            }
+            return false;
+        }
 
         public TemplateTreeFeature(Codec<Config> codec) {
             super(codec);
@@ -50,13 +63,13 @@ public class TreeGen implements ModInitializer {
             RandomSource random = ctx.random();
             BlockPos origin = ctx.origin();
             if (!level.getBlockState(origin.below()).is(BlockTags.DIRT)) {
-                return false;
+                return reject(origin, "ground is " + level.getBlockState(origin.below()));
             }
             // Solid, flat ground under the whole foot: no tree hanging over a cliff edge.
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (level.getBlockState(origin.offset(dx, -1, dz)).canBeReplaced()) {
-                        return false;
+                        return reject(origin, "foot not on solid ground");
                     }
                 }
             }
@@ -66,23 +79,23 @@ public class TreeGen implements ModInitializer {
                     for (int dy = 0; dy <= 9; dy++) {
                         BlockPos p = origin.offset(dx, dy, dz);
                         if (level.getBlockState(p).is(BlockTags.LOGS)) {
-                            return false;
+                            return reject(origin, "log nearby at " + p);
                         }
                         if (Math.abs(dx) <= 2 && Math.abs(dz) <= 2 && dy >= 2
                                 && level.getBlockState(p).is(BlockTags.LEAVES)) {
-                            return false;
+                            return reject(origin, "leaves above at " + p);
                         }
                     }
                 }
             }
             List<Identifier> ids = ctx.config().templates();
             if (ids.isEmpty()) {
-                return false;
+                return reject(origin, "no template in config");
             }
             Identifier id = ids.get(random.nextInt(ids.size()));
             Optional<StructureTemplate> found = level.getLevel().getStructureManager().get(id);
             if (found.isEmpty()) {
-                return false;
+                return reject(origin, "structure file not found: " + id);
             }
             StructureTemplate template = found.get();
             Vec3i size = template.getSize();
@@ -92,7 +105,10 @@ public class TreeGen implements ModInitializer {
                     .setRotationPivot(pivot)
                     .setRandom(random);
             BlockPos start = origin.subtract(pivot);
-            template.placeInWorld(level, start, start, settings, random, Block.UPDATE_CLIENTS);
+            boolean ok = template.placeInWorld(level, start, start, settings, random, Block.UPDATE_CLIENTS);
+            if (!ok) {
+                return reject(origin, "placeInWorld returned false for " + id + " size " + size);
+            }
             return true;
         }
     }
