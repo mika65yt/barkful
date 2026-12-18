@@ -1,0 +1,79 @@
+package fr.barkful;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import net.fabricmc.api.ModInitializer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+
+/**
+ * Places hand-built trees saved as structure files (data/barkful_trees/structure/*.nbt).
+ * Each template is centred on its trunk: the trunk base is the middle column of the bottom layer.
+ * The vanilla oak placed features are overridden (data/minecraft/worldgen/placed_feature) to use it.
+ */
+public class TreeGen implements ModInitializer {
+
+    public record Config(List<Identifier> templates) implements FeatureConfiguration {
+        public static final Codec<Config> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Identifier.CODEC.listOf().fieldOf("templates").forGetter(Config::templates)
+        ).apply(i, Config::new));
+    }
+
+    public static class TemplateTreeFeature extends Feature<Config> {
+        public TemplateTreeFeature(Codec<Config> codec) {
+            super(codec);
+        }
+
+        @Override
+        public boolean place(FeaturePlaceContext<Config> ctx) {
+            WorldGenLevel level = ctx.level();
+            RandomSource random = ctx.random();
+            BlockPos origin = ctx.origin();
+            if (!level.getBlockState(origin.below()).is(BlockTags.DIRT)) {
+                return false;
+            }
+            List<Identifier> ids = ctx.config().templates();
+            if (ids.isEmpty()) {
+                return false;
+            }
+            Identifier id = ids.get(random.nextInt(ids.size()));
+            Optional<StructureTemplate> found = level.getLevel().getStructureManager().get(id);
+            if (found.isEmpty()) {
+                return false;
+            }
+            StructureTemplate template = found.get();
+            Vec3i size = template.getSize();
+            BlockPos pivot = new BlockPos(size.getX() / 2, 0, size.getZ() / 2);
+            StructurePlaceSettings settings = new StructurePlaceSettings()
+                    .setRotation(Rotation.getRandom(random))
+                    .setRotationPivot(pivot)
+                    .setRandom(random);
+            BlockPos start = origin.subtract(pivot);
+            template.placeInWorld(level, start, start, settings, random, Block.UPDATE_CLIENTS);
+            return true;
+        }
+    }
+
+    @Override
+    public void onInitialize() {
+        Registry.register(BuiltInRegistries.FEATURE, Barkful.id("template_tree"),
+                new TemplateTreeFeature(Config.CODEC));
+    }
+}
