@@ -19,6 +19,8 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
@@ -46,11 +48,17 @@ public class TreeGen implements ModInitializer {
         private static int logged = 0;
 
         private static boolean reject(BlockPos pos, String why) {
-            if (logged < 40) {
+            if (logged < 10) {
                 logged++;
                 LOG.info("[barkful] tree not placed at {}: {}", pos, why);
             }
             return false;
+        }
+
+        private static boolean isSoil(BlockState s) {
+            return s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.DIRT) || s.is(Blocks.COARSE_DIRT)
+                    || s.is(Blocks.PODZOL) || s.is(Blocks.ROOTED_DIRT) || s.is(Blocks.MYCELIUM)
+                    || s.is(Blocks.MOSS_BLOCK) || s.is(Blocks.MUD);
         }
 
         public TemplateTreeFeature(Codec<Config> codec) {
@@ -62,7 +70,7 @@ public class TreeGen implements ModInitializer {
             WorldGenLevel level = ctx.level();
             RandomSource random = ctx.random();
             BlockPos origin = ctx.origin();
-            if (!level.getBlockState(origin.below()).is(BlockTags.DIRT)) {
+            if (!isSoil(level.getBlockState(origin.below()))) {
                 return reject(origin, "ground is " + level.getBlockState(origin.below()));
             }
             // Solid, flat ground under the whole foot: no tree hanging over a cliff edge.
