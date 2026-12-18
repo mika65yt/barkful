@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""CI only: prepares run/ so the dev server generates a flat FOREST world with real biome
+decoration (trees), then a test datapack checks that the hand-built oaks really generate.
+Results are printed in the server log as lines starting with BARKFUL_TEST."""
+import json, os
+
+RUN = "run"
+os.makedirs(RUN, exist_ok=True)
+open(os.path.join(RUN, "eula.txt"), "w").write("eula=true\n")
+
+settings = {
+    "biome": "minecraft:forest",
+    "layers": [
+        {"block": "minecraft:bedrock", "height": 1},
+        {"block": "minecraft:dirt", "height": 2},
+        {"block": "minecraft:grass_block", "height": 1},
+    ],
+    "features": True,
+    "lakes": False,
+}
+open(os.path.join(RUN, "server.properties"), "w").write(
+    "online-mode=false\n"
+    "level-type=minecraft\\:flat\n"
+    "generator-settings=" + json.dumps(settings, separators=(",", ":")) + "\n"
+)
+
+dp = os.path.join(RUN, "world", "datapacks", "barkful_test")
+def w(rel, text):
+    p = os.path.join(dp, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, "w", newline="\n").write(text)
+
+w("pack.mcmeta", json.dumps({"pack": {"description": "Barkful CI test", "min_format": 94, "max_format": 140}}))
+w("data/minecraft/tags/function/load.json", json.dumps({"values": ["barkful_test:start"]}))
+w("data/barkful_test/function/start.mcfunction", "\n".join([
+    "scoreboard objectives add bt dummy",
+    "forceload add -64 -64 63 63",
+    "forceload add 192 0 207 15",
+    "schedule function barkful_test:check 300t",
+    "say BARKFUL_TEST started",
+]) + "\n")
+# grass is at y=-61 in this flat world, trees start at y=-60
+w("data/barkful_test/function/check.mcfunction", "\n".join([
+    # 1. direct placement on a hand-made platform
+    "fill 192 50 0 207 50 15 minecraft:grass_block",
+    "execute store success score #place bt run place feature barkful_trees:chenes 200 51 8",
+    "execute if score #place bt matches 1 run say BARKFUL_TEST place_ok",
+    "execute unless score #place bt matches 1 run say BARKFUL_TEST place_FAILED",
+    # 2. real world generation in the forest: count trunk bases of the hand-built oaks
+    #    (they use oak_wood, vanilla trees use logs) and vanilla birches
+    "execute store result score #oaks bt run fill -64 -60 -64 63 -60 63 minecraft:air replace minecraft:oak_wood",
+    "execute store result score #birch bt run fill -64 -60 -64 63 -60 63 minecraft:air replace minecraft:birch_log",
+    "execute if score #oaks bt matches 1.. run say BARKFUL_TEST forest_oaks_ok",
+    "execute unless score #oaks bt matches 1.. run say BARKFUL_TEST forest_oaks_NONE",
+    "execute if score #birch bt matches 1.. run say BARKFUL_TEST forest_birches_ok",
+    "execute unless score #birch bt matches 1.. run say BARKFUL_TEST forest_birches_NONE",
+    "say BARKFUL_TEST done",
+]) + "\n")
+print("CI world test prepared")
