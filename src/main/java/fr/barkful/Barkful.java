@@ -60,7 +60,11 @@ public class Barkful implements ModInitializer {
     private static Block register(String name, Function<BlockBehaviour.Properties, Block> factory, Block copyOf) {
         Identifier id = id(name);
         ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
-        Block block = factory.apply(BlockBehaviour.Properties.ofFullCopy(copyOf).setId(blockKey));
+        // Wood blocks pick their map colour from their "axis" property, which our blocks
+        // don't have, so use a fixed colour instead.
+        Block block = factory.apply(BlockBehaviour.Properties.ofFullCopy(copyOf)
+                .mapColor(copyOf.defaultMapColor())
+                .setId(blockKey));
         Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
 
         ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id);
