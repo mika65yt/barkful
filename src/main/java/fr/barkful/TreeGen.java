@@ -37,6 +37,9 @@ public class TreeGen implements ModInitializer {
     }
 
     public static class TemplateTreeFeature extends Feature<Config> {
+        /** Minimum distance (blocks) to another trunk. */
+        private static final int SPACE = 5;
+
         public TemplateTreeFeature(Codec<Config> codec) {
             super(codec);
         }
@@ -48,6 +51,29 @@ public class TreeGen implements ModInitializer {
             BlockPos origin = ctx.origin();
             if (!level.getBlockState(origin.below()).is(BlockTags.DIRT)) {
                 return false;
+            }
+            // Solid, flat ground under the whole foot: no tree hanging over a cliff edge.
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (level.getBlockState(origin.offset(dx, -1, dz)).canBeReplaced()) {
+                        return false;
+                    }
+                }
+            }
+            // Keep room around: no other trunk nearby, no other crown right above.
+            for (int dx = -SPACE; dx <= SPACE; dx++) {
+                for (int dz = -SPACE; dz <= SPACE; dz++) {
+                    for (int dy = 0; dy <= 9; dy++) {
+                        BlockPos p = origin.offset(dx, dy, dz);
+                        if (level.getBlockState(p).is(BlockTags.LOGS)) {
+                            return false;
+                        }
+                        if (Math.abs(dx) <= 2 && Math.abs(dz) <= 2 && dy >= 2
+                                && level.getBlockState(p).is(BlockTags.LEAVES)) {
+                            return false;
+                        }
+                    }
+                }
             }
             List<Identifier> ids = ctx.config().templates();
             if (ids.isEmpty()) {
