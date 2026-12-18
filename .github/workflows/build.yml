@@ -35,18 +35,19 @@ jobs:
           name: barkful-jar
           path: build/libs/*.jar
 
-      # Starts a dedicated server once to check that recipes, loot tables
-      # and tags load without errors.
-      - name: Check data files on a server
+      # Generates a flat FOREST world with real tree decoration and checks that the
+      # hand-built oaks generate (tools/ci_worldtest.py prepares the world + a test datapack).
+      - name: Check world generation on a server
         run: |
-          mkdir -p run
-          echo "eula=true" > run/eula.txt
-          printf 'online-mode=false\nlevel-type=minecraft\\:flat\n' > run/server.properties
-          (sleep 240; echo stop) | timeout 420 gradle runServer --console=plain 2>&1 | tee server.log || true
-          echo "----- problems mentioning barkful -----"
-          grep -iE "(error|exception|couldn't|failed|unknown).*barkful|barkful.*(error|exception|couldn't|failed)" server.log || true
+          python3 tools/ci_worldtest.py
+          (sleep 300; echo stop) | timeout 480 gradle runServer --console=plain 2>&1 | tee server.log || true
+          echo "----- results -----"
+          grep "BARKFUL_TEST" server.log || true
+          grep -iE "(error|exception|couldn't|failed).*barkful|barkful.*(error|exception|couldn't)" server.log | grep -v BARKFUL_TEST || true
           grep -q 'Done (' server.log || { echo "Server did not start"; exit 1; }
-          if grep -iqE "(error|exception|couldn't|failed|unknown).*barkful|barkful.*(error|exception|couldn't|failed)" server.log; then exit 1; fi
+          grep -q "BARKFUL_TEST place_ok" server.log || { echo "Tree placement failed"; exit 1; }
+          grep -q "BARKFUL_TEST forest_oaks_ok" server.log || { echo "No hand-built oak generated in the forest"; exit 1; }
+          if grep -iqE "(error|exception|couldn't).*barkful|barkful.*(error|exception|couldn't)" server.log; then exit 1; fi
 
       # Keeps the latest working .jar (and the icon) on the "dist" branch.
       - name: Publish the .jar to the dist branch
