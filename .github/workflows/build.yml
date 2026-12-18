@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,3 +47,17 @@ jobs:
           grep -iE "(error|exception|couldn't|failed|unknown).*barkful|barkful.*(error|exception|couldn't|failed)" server.log || true
           grep -q 'Done (' server.log || { echo "Server did not start"; exit 1; }
           if grep -iqE "(error|exception|couldn't|failed|unknown).*barkful|barkful.*(error|exception|couldn't|failed)" server.log; then exit 1; fi
+
+      # Keeps the latest working .jar (and the icon) on the "dist" branch.
+      - name: Publish the .jar to the dist branch
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir dist
+          cp build/libs/*.jar dist/
+          rm -f dist/*-sources.jar
+          cp src/main/resources/assets/barkful/icon.png dist/
+          cd dist
+          git init -q -b dist
+          git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Build ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" dist
