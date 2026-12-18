@@ -35,7 +35,7 @@ w("data/minecraft/tags/function/load.json", json.dumps({"values": ["barkful_test
 w("data/barkful_test/function/start.mcfunction", "\n".join([
     "scoreboard objectives add bt dummy",
     "forceload add -64 -64 63 63",
-    "forceload add 192 0 207 15",
+    "forceload add 192 0 207 35",
     "schedule function barkful_test:check 300t",
     "say BARKFUL_TEST started",
 ]) + "\n")
@@ -46,6 +46,10 @@ w("data/barkful_test/function/check.mcfunction", "\n".join([
     "execute store success score #place bt run place feature barkful_trees:chenes 200 51 8",
     "execute if score #place bt matches 1 run say BARKFUL_TEST place_ok",
     "execute unless score #place bt matches 1 run say BARKFUL_TEST place_FAILED",
+    "fill 192 50 20 207 50 35 minecraft:grass_block",
+    "execute store success score #tpl bt run place template barkful_trees:chene_1 196 51 24",
+    "execute if score #tpl bt matches 1 run say BARKFUL_TEST template_ok",
+    "execute unless score #tpl bt matches 1 run say BARKFUL_TEST template_FAILED",
     # 2. real world generation in the forest: count trunk bases of the hand-built oaks
     #    (they use oak_wood, vanilla trees use logs) and vanilla birches
     "execute store result score #oaks bt run fill -64 -60 -64 63 -60 63 minecraft:air replace minecraft:oak_wood",
