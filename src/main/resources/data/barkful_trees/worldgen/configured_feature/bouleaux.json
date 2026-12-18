@@ -1,0 +1,11 @@
+{
+  "type": "barkful:template_tree",
+  "config": {
+    "templates": [
+      "barkful_trees:bouleau_1",
+      "barkful_trees:bouleau_2",
+      "barkful_trees:bouleau_3",
+      "barkful_trees:bouleau_4"
+    ]
+  }
+}
