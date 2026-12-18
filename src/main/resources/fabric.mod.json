@@ -4,12 +4,17 @@
   "version": "${version}",
   "name": "Barkful",
   "description": "Slabs, stairs, fences and snow-like layers for every bark-covered wood block (wood, stripped wood, hyphae).",
-  "authors": ["Barkful"],
+  "authors": [
+    "Barkful"
+  ],
   "license": "MIT",
   "icon": "assets/barkful/icon.png",
   "environment": "*",
   "entrypoints": {
-    "main": ["fr.barkful.Barkful"]
+    "main": [
+      "fr.barkful.Barkful",
+      "fr.barkful.TreeGen"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.18.4",
