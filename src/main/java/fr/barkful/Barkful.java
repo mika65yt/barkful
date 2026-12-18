@@ -1,0 +1,76 @@
+package fr.barkful;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
+public class Barkful implements ModInitializer {
+    public static final String MOD_ID = "barkful";
+
+    private static final List<Item> TAB_ITEMS = new ArrayList<>();
+
+    @Override
+    public void onInitialize() {
+        FlammableBlockRegistry flammable = FlammableBlockRegistry.getDefaultInstance();
+
+        for (Woods.Wood wood : Woods.ALL) {
+            Block base = wood.base();
+            Block slab = register(wood.name() + "_slab", SlabBlock::new, base);
+            Block stairs = register(wood.name() + "_stairs",
+                    props -> new StairBlock(base.defaultBlockState(), props), base);
+            Block fence = register(wood.name() + "_fence", FenceBlock::new, base);
+            Block layer = register(wood.name() + "_layer", WoodLayerBlock::new, base);
+
+            if (wood.flammable()) {
+                // Same values as vanilla planks, slabs, stairs and fences.
+                flammable.add(slab, 5, 20);
+                flammable.add(stairs, 5, 20);
+                flammable.add(fence, 5, 20);
+                flammable.add(layer, 5, 20);
+            }
+        }
+
+        ResourceKey<CreativeModeTab> tabKey = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id(MOD_ID));
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tabKey,
+                CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
+                        .title(Component.translatable("itemGroup." + MOD_ID))
+                        .icon(() -> new ItemStack(TAB_ITEMS.get(1)))
+                        .displayItems((params, output) -> TAB_ITEMS.forEach(output::accept))
+                        .build());
+    }
+
+    private static Block register(String name, Function<BlockBehaviour.Properties, Block> factory, Block copyOf) {
+        Identifier id = id(name);
+        ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
+        Block block = factory.apply(BlockBehaviour.Properties.ofFullCopy(copyOf).setId(blockKey));
+        Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
+
+        ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id);
+        Item item = new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix());
+        Registry.register(BuiltInRegistries.ITEM, itemKey, item);
+        TAB_ITEMS.add(item);
+        return block;
+    }
+
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+}
