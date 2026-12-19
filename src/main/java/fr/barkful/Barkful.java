@@ -7,6 +7,7 @@ import java.util.function.Function;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -26,6 +27,7 @@ public class Barkful implements ModInitializer {
     public static final String MOD_ID = "barkful";
 
     private static final List<Item> TAB_ITEMS = new ArrayList<>();
+    private static final List<Item> LAYER_ITEMS = new ArrayList<>();
 
     @Override
     public void onInitialize() {
@@ -37,7 +39,7 @@ public class Barkful implements ModInitializer {
             Block stairs = register(wood.name() + "_stairs",
                     props -> new StairBlock(base.defaultBlockState(), props), base);
             Block fence = register(wood.name() + "_fence", FenceBlock::new, base);
-            Block layer = register(wood.name() + "_layer", WoodLayerBlock::new, base);
+            Block layer = register(wood.name() + "_layer", LayerBlock::new, base);
 
             if (wood.flammable()) {
                 // Same values as vanilla planks, slabs, stairs and fences.
@@ -48,6 +50,11 @@ public class Barkful implements ModInitializer {
             }
         }
 
+        // Layers (floor or ceiling, 1 to 8) for every simple full-cube vanilla block.
+        for (Layers.Entry layer : Layers.ALL) {
+            registerLayer(layer.name() + "_layer", layer.base());
+        }
+
         ResourceKey<CreativeModeTab> tabKey = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id(MOD_ID));
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tabKey,
                 CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
@@ -55,6 +62,30 @@ public class Barkful implements ModInitializer {
                         .icon(() -> new ItemStack(TAB_ITEMS.get(1)))
                         .displayItems((params, output) -> TAB_ITEMS.forEach(output::accept))
                         .build());
+
+        ResourceKey<CreativeModeTab> layersKey = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id("layers"));
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, layersKey,
+                CreativeModeTab.builder(CreativeModeTab.Row.TOP, 1)
+                        .title(Component.translatable("itemGroup." + MOD_ID + ".layers"))
+                        .icon(() -> new ItemStack(LAYER_ITEMS.get(0)))
+                        .displayItems((params, output) -> LAYER_ITEMS.forEach(output::accept))
+                        .build());
+    }
+
+    private static void registerLayer(String name, Block base) {
+        Identifier id = id(name);
+        ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
+        Block block = new LayerBlock(BlockBehaviour.Properties.ofFullCopy(base)
+                .mapColor(base.defaultMapColor())
+                .setId(blockKey), base);
+        Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
+
+        ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id);
+        Item item = new BlockItem(block, new Item.Properties().setId(itemKey)
+                .component(DataComponents.ITEM_NAME,
+                        Component.translatable("block." + MOD_ID + ".layer_of", base.getName())));
+        Registry.register(BuiltInRegistries.ITEM, itemKey, item);
+        LAYER_ITEMS.add(item);
     }
 
     private static Block register(String name, Function<BlockBehaviour.Properties, Block> factory, Block copyOf) {
