@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "barkful",
   "version": "${version}",
-  "name": "Barkful",
-  "description": "Slabs, stairs, fences and snow-like layers for every bark-covered wood block (wood, stripped wood, hyphae).",
+  "name": "Natural Environment",
+  "description": "Hand-built oak and birch trees in forests, plains and villages, slabs, stairs, fences and layers for bark wood, and floor or ceiling layers for 281 vanilla blocks.",
   "authors": [
     "Barkful"
   ],
