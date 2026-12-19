@@ -1,5 +1,5 @@
 {
-  "feature": "minecraft:oak",
+  "feature": "barkful_trees:chenes_village",
   "placement": [
     {
       "type": "minecraft:block_predicate_filter",

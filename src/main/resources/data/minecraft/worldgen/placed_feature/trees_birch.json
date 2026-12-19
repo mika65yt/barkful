@@ -2,20 +2,10 @@
   "feature": "barkful_trees:birch_forest_trees",
   "placement": [
     {
-      "type": "minecraft:count",
-      "count": {
-        "type": "minecraft:weighted_list",
-        "distribution": [
-          {
-            "data": 10,
-            "weight": 9
-          },
-          {
-            "data": 11,
-            "weight": 1
-          }
-        ]
-      }
+      "type": "minecraft:noise_based_count",
+      "noise_to_count_ratio": 14,
+      "noise_factor": 70.0,
+      "noise_offset": 0.5
     },
     {
       "type": "minecraft:in_square"

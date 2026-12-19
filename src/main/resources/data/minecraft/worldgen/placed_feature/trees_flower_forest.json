@@ -2,20 +2,10 @@
   "feature": "barkful_trees:flower_forest_trees",
   "placement": [
     {
-      "type": "minecraft:count",
-      "count": {
-        "type": "minecraft:weighted_list",
-        "distribution": [
-          {
-            "data": 4,
-            "weight": 9
-          },
-          {
-            "data": 5,
-            "weight": 1
-          }
-        ]
-      }
+      "type": "minecraft:noise_based_count",
+      "noise_to_count_ratio": 9,
+      "noise_factor": 70.0,
+      "noise_offset": 0.35
     },
     {
       "type": "minecraft:in_square"
