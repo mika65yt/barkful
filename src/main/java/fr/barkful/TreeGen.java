@@ -76,19 +76,24 @@ public class TreeGen implements ModInitializer {
             if (!isSoil(level.getBlockState(origin.below()))) {
                 return reject(origin, "ground is " + level.getBlockState(origin.below()));
             }
-            // Solid, flat ground under the whole foot: no tree hanging over a cliff edge.
+            // Mostly flat ground under the foot: at most 2 of the 8 blocks around the trunk
+            // may be missing (gentle slopes and terrace edges are fine, cliff edges are not).
+            int holes = 0;
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (level.getBlockState(origin.offset(dx, -1, dz)).canBeReplaced()) {
-                        return reject(origin, "foot not on solid ground");
+                        holes++;
                     }
                 }
+            }
+            if (holes > 2) {
+                return reject(origin, "foot not on solid ground");
             }
             // Keep room around: no other trunk nearby, no other crown right above.
             // Irregular spacing: from (spacing - 2) to (spacing + 1) blocks, so crowns touch in
             // some places and leave real gaps in others.
             int space = ctx.config().spacing() <= 0 ? 0
-                    : Math.max(1, ctx.config().spacing() - 2 + random.nextInt(4));
+                    : Math.max(1, ctx.config().spacing() - 3 + random.nextInt(4));
             for (int dx = -space; dx <= space; dx++) {
                 for (int dz = -space; dz <= space; dz++) {
                     for (int dy = 0; dy <= 9; dy++) {
@@ -114,17 +119,28 @@ public class TreeGen implements ModInitializer {
             }
             StructureTemplate template = found.get();
             Vec3i size = template.getSize();
-            // Never cut into anything: houses, rocks, hills or other trunks inside the crown's
-            // footprint stop the tree. Air, plants, snow, water and leaves may be overwritten.
+            // Never cut into anything: houses, rocks or another trunk inside the crown stop the
+            // tree. Air, plants, snow, water and leaves may be overwritten. Tolerated: a few
+            // terrain blocks low down (terrace steps) and the branch tips of a neighbour at the
+            // outer edge of the crown, where both crowns simply merge.
             int r = (Math.max(size.getX(), size.getZ()) + 1) / 2;
+            int terrain = 0;
             for (int dy = 2; dy < size.getY(); dy++) {
                 for (int dx = -r; dx <= r; dx++) {
                     for (int dz = -r; dz <= r; dz++) {
                         BlockPos p = origin.offset(dx, dy, dz);
                         BlockState s = level.getBlockState(p);
-                        if (!s.isAir() && !s.canBeReplaced() && !s.is(BlockTags.LEAVES)) {
-                            return reject(origin, "blocked by " + s.getBlock() + " at " + p);
+                        if (s.isAir() || s.canBeReplaced() || s.is(BlockTags.LEAVES)) {
+                            continue;
                         }
+                        boolean outer = Math.max(Math.abs(dx), Math.abs(dz)) >= r - 1;
+                        if (s.is(BlockTags.LOGS) && outer && dy >= 4) {
+                            continue;
+                        }
+                        if (dy <= 4 && (isSoil(s) || s.is(BlockTags.BASE_STONE_OVERWORLD)) && ++terrain <= 6) {
+                            continue;
+                        }
+                        return reject(origin, "blocked by " + s.getBlock() + " at " + p);
                     }
                 }
             }
