@@ -75,8 +75,12 @@ public class Barkful implements ModInitializer {
     private static void registerLayer(String name, Block base) {
         Identifier id = id(name);
         ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
+        // Copy everything from the base block, except what depends on its own block state
+        // properties (map colour, light level), which our layer blocks don't have.
+        int light = base.defaultBlockState().getLightEmission();
         Block block = new LayerBlock(BlockBehaviour.Properties.ofFullCopy(base)
                 .mapColor(base.defaultMapColor())
+                .lightLevel(state -> light)
                 .setId(blockKey), base);
         Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
 
