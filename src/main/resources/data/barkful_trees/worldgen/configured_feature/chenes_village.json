@@ -1,0 +1,12 @@
+{
+  "type": "barkful:template_tree",
+  "config": {
+    "templates": [
+      "barkful_trees:chene_1",
+      "barkful_trees:chene_2",
+      "barkful_trees:chene_3",
+      "barkful_trees:chene_4"
+    ],
+    "spacing": 0
+  }
+}
