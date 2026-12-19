@@ -70,6 +70,11 @@ w("data/barkful_test/function/check.mcfunction", "\n".join([
     "execute unless score #oaks bt matches 1.. run say BARKFUL_TEST forest_oaks_NONE",
     "execute if score #birch bt matches 1.. run say BARKFUL_TEST forest_birches_ok",
     "execute unless score #birch bt matches 1.. run say BARKFUL_TEST forest_birches_NONE",
+    # block layers: floor and ceiling variants exist
+    "setblock 205 60 12 barkful:stone_layer[half=top,layers=3]",
+    "execute if block 205 60 12 barkful:stone_layer[half=top,layers=3] run say BARKFUL_TEST layer_top_ok",
+    "setblock 205 52 12 barkful:oak_wood_layer[half=bottom,layers=5]",
+    "execute if block 205 52 12 barkful:oak_wood_layer[half=bottom,layers=5] run say BARKFUL_TEST wood_layer_ok",
     "say BARKFUL_TEST done",
 ]) + "\n")
 print("CI world test prepared")

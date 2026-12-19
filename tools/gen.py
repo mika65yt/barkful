@@ -116,6 +116,84 @@ def stairs_blockstate(name):
     return {"variants": variants}
 
 
+LAYER_FACES = ("down", "up", "north", "south", "east", "west")
+
+
+def layer_templates():
+    """barkful:block/layer_{bottom,top}_{1..7}: one box, textures #down #up #north ... #particle."""
+    for i in range(1, 8):
+        h = 2 * i
+        for half in ("bottom", "top"):
+            y0, y1 = (0, h) if half == "bottom" else (16 - h, 16)
+            side_uv = [0, 16 - h, 16, 16] if half == "bottom" else [0, 0, 16, h]
+            faces = {
+                "down": {"uv": [0, 0, 16, 16], "texture": "#down"},
+                "up": {"uv": [0, 0, 16, 16], "texture": "#up"},
+            }
+            if half == "bottom":
+                faces["down"]["cullface"] = "down"
+            else:
+                faces["up"]["cullface"] = "up"
+            for d in ("north", "south", "east", "west"):
+                faces[d] = {"uv": side_uv, "texture": "#" + d, "cullface": d}
+            model(f"layer_{half}_{i}", {
+                "parent": "minecraft:block/block",
+                "textures": {"particle": "#particle"},
+                "elements": [{"from": [0, y0, 0], "to": [16, y1, 16], "faces": faces}],
+            })
+
+
+def layer_block(n, faces, full_model, tags_out, extra_tags=()):
+    """Blockstate, 14 models, item model, loot table and tags of a floor/ceiling layer block."""
+    tex = {f: faces[f] for f in LAYER_FACES}
+    tex["particle"] = faces.get("particle", faces["north"])
+    variants = {}
+    for half in ("bottom", "top"):
+        for i in range(1, 8):
+            model(f"{n}_{half}_{i}", {"parent": m(f"layer_{half}_{i}"), "textures": tex})
+            variants[f"half={half},layers={i}"] = {"model": m(f"{n}_{half}_{i}")}
+        variants[f"half={half},layers=8"] = {"model": full_model}
+    bs(n, {"variants": variants})
+    item_model(n, m(f"{n}_bottom_1"))
+    loot(n, simple_loot(n, [
+        {"function": "minecraft:set_count", "count": i, "add": False,
+         "conditions": [{"condition": "minecraft:block_state_property", "block": f"{MOD}:{n}",
+                         "properties": {"layers": str(i)}}]} for i in range(2, 9)
+    ] + [{"function": "minecraft:explosion_decay"}]))
+    for t_ in extra_tags:
+        tags_out.setdefault(t_, []).append(n)
+
+
+LAYER_TAGS = {"a": "mineable/axe", "p": "mineable/pickaxe", "s": "mineable/shovel", "h": "mineable/hoe",
+              "1": "needs_stone_tool", "2": "needs_iron_tool", "3": "needs_diamond_tool"}
+
+
+def load_layer_blocks():
+    """tools/layer_blocks.json rows: [id, tag codes, textures, (full model, particle)].
+    textures: one name for all faces, [ends, sides], [bottom, top, sides] or the 6 faces
+    (down, up, north, south, east, west). Names are relative to minecraft:block/."""
+    with open(os.path.join(os.path.dirname(__file__), "layer_blocks.json"), encoding="utf-8") as f:
+        rows = json.load(f)
+    out = []
+    for r in rows:
+        name, codes, tex = r[0], r[1], r[2]
+        full = r[3] if len(r) > 3 else name
+        if isinstance(tex, str):
+            six = [tex] * 6
+        elif len(tex) == 2:
+            six = [tex[0], tex[0]] + [tex[1]] * 4
+        elif len(tex) == 3:
+            six = [tex[0], tex[1]] + [tex[2]] * 4
+        else:
+            six = tex
+        six = [x.replace("block/", "", 1) if x.startswith("block/") else x for x in six]
+        faces = {f: "minecraft:block/" + x for f, x in zip(LAYER_FACES, six)}
+        faces["particle"] = "minecraft:block/" + (r[4] if len(r) > 4 else six[2])
+        out.append({"name": name, "model": "minecraft:block/" + full, "faces": faces,
+                    "tags": [LAYER_TAGS[c] for c in codes]})
+    return out
+
+
 def write_icon():
     """Draws the 16x16 pixel-art icon (stairs made of bark) as a 256x256 PNG."""
     import random, struct, zlib
@@ -165,6 +243,8 @@ def main():
     tags = {k: [] for k in ["mineable/axe", "wooden_slabs", "wooden_stairs", "wooden_fences",
                              "slabs", "stairs", "fences"]}
     lang_en, lang_fr = {f"itemGroup.{MOD}": "Barkful"}, {f"itemGroup.{MOD}": "Barkful"}
+
+    layer_templates()
 
     for base, tex, en, fr, _flam in WOODS:
         t = f"minecraft:block/{tex}"
@@ -224,21 +304,9 @@ def main():
                    "result": {"id": f"{MOD}:{n}", "count": 3}})
         tags["mineable/axe"].append(n); tags["wooden_fences"].append(n)
 
-        # ---- layer (like snow layers, 1 to 8)
+        # ---- layer (like snow layers, 1 to 8, on the floor or on the ceiling)
         n = f"{base}_layer"
-        variants = {}
-        for i in range(1, 8):
-            model(f"{n}_height{2 * i}", {"parent": f"minecraft:block/snow_height{2 * i}",
-                                         "textures": {"texture": t, "particle": t}})
-            variants[f"layers={i}"] = {"model": m(f"{n}_height{2 * i}")}
-        variants["layers=8"] = {"model": full}
-        bs(n, {"variants": variants})
-        item_model(n, m(f"{n}_height2"))
-        loot(n, simple_loot(n, [
-            {"function": "minecraft:set_count", "count": i, "add": False,
-             "conditions": [{"condition": "minecraft:block_state_property", "block": f"{MOD}:{n}",
-                             "properties": {"layers": str(i)}}]} for i in range(2, 9)
-        ] + [{"function": "minecraft:explosion_decay"}]))
+        layer_block(n, {f: t for f in LAYER_FACES}, full, tags)
         recipe(n + "_from_cutting", {"type": "minecraft:stonecutting", "ingredient": f"minecraft:{base}",
                                      "result": {"id": f"{MOD}:{n}", "count": 8}})
         recipe(n + "_to_block", {"type": "minecraft:crafting_shapeless", "category": "building",
@@ -253,12 +321,32 @@ def main():
             elide = fr[0] in "aeiouhé"
             lang_fr[key] = f"{FR_SHAPE[s]} {'d' + chr(39) if elide else 'de '}{fr}"
 
+    # ---- layers for every simple full-cube vanilla block (list made by tools/layer_blocks.json)
+    LAYERS = load_layer_blocks()
+    for blk in LAYERS:
+        base = blk["name"]
+        n = f"{base}_layer"
+        layer_block(n, blk["faces"], blk["model"], tags, blk["tags"])
+        recipe(n + "_from_cutting", {"type": "minecraft:stonecutting", "ingredient": f"minecraft:{base}",
+                                     "result": {"id": f"{MOD}:{n}", "count": 8}})
+        recipe(n + "_to_block", {"type": "minecraft:crafting_shapeless", "category": "building",
+                                 "group": "barkful_layer_to_block",
+                                 "ingredients": [f"{MOD}:{n}"] * 8,
+                                 "result": {"id": f"minecraft:{base}", "count": 1}})
+    lang_en[f"block.{MOD}.layer_of"] = "%s Layer"
+    lang_fr[f"block.{MOD}.layer_of"] = "%s (couche)"
+    lang_en[f"itemGroup.{MOD}.layers"] = "Barkful - Layers"
+    lang_fr[f"itemGroup.{MOD}.layers"] = "Barkful - Couches"
+
     # ---- tags (block + item where relevant)
     def tag(kind, name, values):
         write(os.path.join(DATA, "minecraft", "tags", kind, name + ".json"),
               {"replace": False, "values": [f"{MOD}:{v}" for v in values]})
 
-    tag("block", "mineable/axe", tags["mineable/axe"])
+    for t_ in ("mineable/axe", "mineable/pickaxe", "mineable/shovel", "mineable/hoe",
+               "needs_stone_tool", "needs_iron_tool", "needs_diamond_tool"):
+        if tags.get(t_):
+            tag("block", t_, tags[t_])
     for t_ in ("wooden_slabs", "wooden_stairs", "wooden_fences"):
         tag("block", t_, tags[t_])
         tag("item", t_, tags[t_])
@@ -280,7 +368,21 @@ def main():
     with open(java, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
-    print(f"{len(WOODS)} woods x {len(SHAPES)} shapes = {len(WOODS) * len(SHAPES)} blocks")
+    java2 = os.path.join(os.path.dirname(java), "Layers.java")
+    lines = ["package fr.barkful;", "", "import net.minecraft.world.level.block.Block;",
+             "import net.minecraft.world.level.block.Blocks;", "",
+             "/** Generated by tools/gen.py - do not edit by hand. */",
+             "public final class Layers {", "    private Layers() {}", "",
+             "    public record Entry(String name, Block base) {}", "",
+             "    public static final Entry[] ALL = {"]
+    for blk in LAYERS:
+        lines.append(f'        new Entry("{blk["name"]}", Blocks.{blk["name"].upper()}),')
+    lines += ["    };", "}", ""]
+    with open(java2, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+    print(f"{len(WOODS)} woods x {len(SHAPES)} shapes = {len(WOODS) * len(SHAPES)} blocks, "
+          f"+ {len(LAYERS)} block layers")
 
 
 if __name__ == "__main__":
