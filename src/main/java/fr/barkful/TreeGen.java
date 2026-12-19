@@ -85,7 +85,10 @@ public class TreeGen implements ModInitializer {
                 }
             }
             // Keep room around: no other trunk nearby, no other crown right above.
-            int space = ctx.config().spacing();
+            // Irregular spacing: from (spacing - 2) to (spacing + 1) blocks, so crowns touch in
+            // some places and leave real gaps in others.
+            int space = ctx.config().spacing() <= 0 ? 0
+                    : Math.max(1, ctx.config().spacing() - 2 + random.nextInt(4));
             for (int dx = -space; dx <= space; dx++) {
                 for (int dz = -space; dz <= space; dz++) {
                     for (int dy = 0; dy <= 9; dy++) {
@@ -135,7 +138,36 @@ public class TreeGen implements ModInitializer {
             if (!ok) {
                 return reject(origin, "placeInWorld returned false for " + id + " size " + size);
             }
+            if (ctx.config().spacing() > 0) {
+                undergrowth(level, random, origin, Math.min(4, r));
+            }
             return true;
+        }
+
+        /** Leaf litter, grass, ferns and bushes scattered on the ground around the trunk. */
+        private static void undergrowth(WorldGenLevel level, RandomSource random, BlockPos origin, int r) {
+            int tries = 10 + random.nextInt(8);
+            for (int i = 0; i < tries; i++) {
+                int dx = random.nextInt(2 * r + 1) - r;
+                int dz = random.nextInt(2 * r + 1) - r;
+                if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) {
+                    continue;
+                }
+                int roll = random.nextInt(100);
+                BlockState plant = roll < 45 ? Blocks.LEAF_LITTER.defaultBlockState()
+                        : roll < 65 ? Blocks.SHORT_GRASS.defaultBlockState()
+                        : roll < 80 ? Blocks.FERN.defaultBlockState()
+                        : Blocks.BUSH.defaultBlockState();
+                for (int dy = 3; dy >= -4; dy--) {
+                    BlockPos p = origin.offset(dx, dy, dz);
+                    if (level.isEmptyBlock(p) && isSoil(level.getBlockState(p.below()))) {
+                        if (plant.canSurvive(level, p)) {
+                            level.setBlock(p, plant, Block.UPDATE_CLIENTS);
+                        }
+                        break;
+                    }
+                }
+            }
         }
     }
 
