@@ -191,5 +191,6 @@ public class TreeGen implements ModInitializer {
     public void onInitialize() {
         Registry.register(BuiltInRegistries.FEATURE, Barkful.id("template_tree"),
                 new TemplateTreeFeature(Config.CODEC));
+        ForestSpawn.register();
     }
 }
