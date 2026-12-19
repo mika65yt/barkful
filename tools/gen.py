@@ -195,6 +195,16 @@ def load_layer_blocks():
 
 
 def write_icon():
+    """Uses tools/icon.png (the Earth) when present, else draws the old bark icon."""
+    src = os.path.join(os.path.dirname(__file__), "icon.png")
+    if os.path.exists(src):
+        os.makedirs(ASSETS, exist_ok=True)
+        shutil.copyfile(src, os.path.join(ASSETS, "icon.png"))
+        return
+    _draw_bark_icon()
+
+
+def _draw_bark_icon():
     """Draws the 16x16 pixel-art icon (stairs made of bark) as a 256x256 PNG."""
     import random, struct, zlib
     rnd = random.Random(4)
@@ -242,7 +252,8 @@ def main():
 
     tags = {k: [] for k in ["mineable/axe", "wooden_slabs", "wooden_stairs", "wooden_fences",
                              "slabs", "stairs", "fences"]}
-    lang_en, lang_fr = {f"itemGroup.{MOD}": "Barkful"}, {f"itemGroup.{MOD}": "Barkful"}
+    lang_en = {f"itemGroup.{MOD}": "Natural Environment"}
+    lang_fr = {f"itemGroup.{MOD}": "Natural Environment"}
 
     layer_templates()
 
@@ -335,8 +346,8 @@ def main():
                                  "result": {"id": f"minecraft:{base}", "count": 1}})
     lang_en[f"block.{MOD}.layer_of"] = "%s Layer"
     lang_fr[f"block.{MOD}.layer_of"] = "%s (couche)"
-    lang_en[f"itemGroup.{MOD}.layers"] = "Barkful - Layers"
-    lang_fr[f"itemGroup.{MOD}.layers"] = "Barkful - Couches"
+    lang_en[f"itemGroup.{MOD}.layers"] = "Natural Environment - Layers"
+    lang_fr[f"itemGroup.{MOD}.layers"] = "Natural Environment - Couches"
 
     # ---- tags (block + item where relevant)
     def tag(kind, name, values):
