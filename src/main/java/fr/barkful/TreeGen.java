@@ -35,15 +35,18 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
  */
 public class TreeGen implements ModInitializer {
 
-    public record Config(List<Identifier> templates) implements FeatureConfiguration {
+    /**
+     * templates: structure files to pick from.
+     * spacing: minimum distance (blocks) to another trunk; 0 disables it (villages).
+     */
+    public record Config(List<Identifier> templates, int spacing) implements FeatureConfiguration {
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Identifier.CODEC.listOf().fieldOf("templates").forGetter(Config::templates)
+                Identifier.CODEC.listOf().fieldOf("templates").forGetter(Config::templates),
+                Codec.INT.optionalFieldOf("spacing", 5).forGetter(Config::spacing)
         ).apply(i, Config::new));
     }
 
     public static class TemplateTreeFeature extends Feature<Config> {
-        /** Minimum distance (blocks) to another trunk. */
-        private static final int SPACE = 5;
         private static final Logger LOG = LoggerFactory.getLogger("barkful");
         private static int logged = 0;
 
@@ -82,8 +85,9 @@ public class TreeGen implements ModInitializer {
                 }
             }
             // Keep room around: no other trunk nearby, no other crown right above.
-            for (int dx = -SPACE; dx <= SPACE; dx++) {
-                for (int dz = -SPACE; dz <= SPACE; dz++) {
+            int space = ctx.config().spacing();
+            for (int dx = -space; dx <= space; dx++) {
+                for (int dz = -space; dz <= space; dz++) {
                     for (int dy = 0; dy <= 9; dy++) {
                         BlockPos p = origin.offset(dx, dy, dz);
                         if (level.getBlockState(p).is(BlockTags.LOGS)) {
@@ -107,6 +111,20 @@ public class TreeGen implements ModInitializer {
             }
             StructureTemplate template = found.get();
             Vec3i size = template.getSize();
+            // Never cut into anything: houses, rocks, hills or other trunks inside the crown's
+            // footprint stop the tree. Air, plants, snow, water and leaves may be overwritten.
+            int r = (Math.max(size.getX(), size.getZ()) + 1) / 2;
+            for (int dy = 2; dy < size.getY(); dy++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        BlockPos p = origin.offset(dx, dy, dz);
+                        BlockState s = level.getBlockState(p);
+                        if (!s.isAir() && !s.canBeReplaced() && !s.is(BlockTags.LEAVES)) {
+                            return reject(origin, "blocked by " + s.getBlock() + " at " + p);
+                        }
+                    }
+                }
+            }
             BlockPos pivot = new BlockPos(size.getX() / 2, 0, size.getZ() / 2);
             StructurePlaceSettings settings = new StructurePlaceSettings()
                     .setRotation(Rotation.getRandom(random))
