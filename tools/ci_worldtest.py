@@ -47,13 +47,16 @@ w("data/barkful_test/function/check.mcfunction", "\n".join([
     "execute if score #place bt matches 1 run say BARKFUL_TEST place_ok",
     "execute unless score #place bt matches 1 run say BARKFUL_TEST place_FAILED",
     "fill 192 50 20 207 50 35 minecraft:grass_block",
+    "execute store success score #bpl bt run place feature barkful_trees:bouleaux 204 51 28",
+    "execute if score #bpl bt matches 1 run say BARKFUL_TEST birch_place_ok",
+    "execute unless score #bpl bt matches 1 run say BARKFUL_TEST birch_place_FAILED",
     "execute store success score #tpl bt run place template barkful_trees:chene_1 196 51 24",
     "execute if score #tpl bt matches 1 run say BARKFUL_TEST template_ok",
     "execute unless score #tpl bt matches 1 run say BARKFUL_TEST template_FAILED",
     # 2. real world generation in the forest: count trunk bases of the hand-built oaks
-    #    (they use oak_wood, vanilla trees use logs) and vanilla birches
+    #    (oak_wood) and hand-built birches (birch_wood)
     "execute store result score #oaks bt run fill -64 -60 -64 63 -60 63 minecraft:air replace minecraft:oak_wood",
-    "execute store result score #birch bt run fill -64 -60 -64 63 -60 63 minecraft:air replace minecraft:birch_log",
+    "execute store result score #birch bt run fill -64 -60 -64 63 -60 63 minecraft:air replace minecraft:birch_wood",
     "execute if score #oaks bt matches 1.. run say BARKFUL_TEST forest_oaks_ok",
     "execute unless score #oaks bt matches 1.. run say BARKFUL_TEST forest_oaks_NONE",
     "execute if score #birch bt matches 1.. run say BARKFUL_TEST forest_birches_ok",
