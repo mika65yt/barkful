@@ -35,7 +35,7 @@ w("data/minecraft/tags/function/load.json", json.dumps({"values": ["barkful_test
 w("data/barkful_test/function/start.mcfunction", "\n".join([
     "scoreboard objectives add bt dummy",
     "forceload add -64 -64 63 63",
-    "forceload add 192 0 207 35",
+    "forceload add 192 0 207 63",
     "schedule function barkful_test:check 300t",
     "say BARKFUL_TEST started",
 ]) + "\n")
@@ -50,6 +50,15 @@ w("data/barkful_test/function/check.mcfunction", "\n".join([
     "execute store success score #bpl bt run place feature barkful_trees:bouleaux 204 51 28",
     "execute if score #bpl bt matches 1 run say BARKFUL_TEST birch_place_ok",
     "execute unless score #bpl bt matches 1 run say BARKFUL_TEST birch_place_FAILED",
+    # village tree: must grow on open ground and refuse to cut into a wall
+    "fill 192 50 40 207 50 63 minecraft:grass_block",
+    "execute store success score #vil bt run place feature barkful_trees:chenes_village 199 51 44",
+    "execute if score #vil bt matches 1 run say BARKFUL_TEST village_place_ok",
+    "execute unless score #vil bt matches 1 run say BARKFUL_TEST village_place_FAILED",
+    "fill 199 53 56 203 58 56 minecraft:cobblestone",
+    "execute store success score #blk bt run place feature barkful_trees:chenes_village 200 51 57",
+    "execute if score #blk bt matches 1 run say BARKFUL_TEST village_wall_CUT",
+    "execute unless score #blk bt matches 1 run say BARKFUL_TEST village_wall_respected",
     "execute store success score #tpl bt run place template barkful_trees:chene_1 196 51 24",
     "execute if score #tpl bt matches 1 run say BARKFUL_TEST template_ok",
     "execute unless score #tpl bt matches 1 run say BARKFUL_TEST template_FAILED",
