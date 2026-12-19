@@ -24,7 +24,7 @@
         "feature": "minecraft:fallen_birch_tree"
       },
       {
-        "chance": 0.3,
+        "chance": 0.2,
         "feature": {
           "feature": "barkful_trees:bouleaux",
           "placement": [
